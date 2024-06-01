@@ -21,8 +21,8 @@ fn TRANSFER_AND_CALL<z0>() -> () {
     // impossible to overflow, total supply is 2^256 - 1, otherwise it would rever on mint while updating total supply
     sstore(to, add(sload(to), amount))
 
-    mstore(z0, amount)
-    log3(z0, 0x20, _TRANSFER_EVENT_SIGNATURE, caller(), to)
+    mstore(0x44, amount)
+    log3(0x44, 0x20, _TRANSFER_EVENT_SIGNATURE, caller(), to)
 
     calldatacopy(0x64, 0x44, sub(calldatasize(), 0x44))
     
@@ -30,7 +30,7 @@ fn TRANSFER_AND_CALL<z0>() -> () {
     mstore(z0, shiftedFunctionSig)
     mstore(0x04, caller())
     mstore(0x24, caller())
-    mstore(0x44, amount)
+    //mstore(0x44, amount)
     mstore(0x64, 0x80)
     
     // add(calldatasize(), 0x60) is an overestimation of the calldata size, for empty bytes edgecase
