@@ -5,6 +5,8 @@
 
 // ERC1363, imports ERC20, SafeMath and Storage
 #include "../ERC1363/main.huff"
+
+#define event Sync(uint112 reserve0, uint112 reserve1)// balls-insert-start
 #define macro ENCODE_UQ112() = takes(1) returns(1) {
     // takes:                      [r]
     0x10000000000000000000000000000
@@ -33,49 +35,107 @@
     // returns:                    [z]
 }
 
-#define macro _UPDATE(z0) = takes(4) returns(0) {
-    // takes:                      [reserve1, reserve0, balance1, balance0]
-    0xffffffffffffffffffffffffffff
-    //                             [reserve1, reserve0, balance1, balance0, 0xffffffffffffffffffffffffffff]
-    lt                          // [reserve1, reserve0, balance1, lt(0xffffffffffffffffffffffffffff, balance0)]
-    iszero                      // [reserve1, reserve0, balance1, iszero(lt(0xffffffffffffffffffffffffffff, balance0))]
-    _REQUIRE(<z0>, 0x35278d12)  // [reserve1, reserve0, balance1]
-    0xffffffffffffffffffffffffffff
-    //                             [reserve1, reserve0, balance1, 0xffffffffffffffffffffffffffff]
-    lt                          // [reserve1, reserve0, lt(0xffffffffffffffffffffffffffff, balance1)]
-    iszero                      // [reserve1, reserve0, iszero(lt(0xffffffffffffffffffffffffffff, balance1))]
-    _REQUIRE(<z0>, 0x35278d12)  // [reserve1, reserve0]
-    stop                        // [reserve1, reserve0]
-    pop                         // [reserve1]
-    pop                         // []
+#define macro _EMIT_SYNC(z0) = takes(2) returns(0) {
+    // takes:                      [balance1, balance0]
+    <z0>                        // [balance1, balance0, z0]
+    mstore                      // [balance1]
+    0x20                        // [balance1, 0x20]
+    mstore                      // []
+    __EVENT_HASH(Sync)     // __EVENT_HASH(Sync)
+    0x40                        // [_SYNC_EVENT_SIGNATURE, 0x40]
+    <z0>                        // [_SYNC_EVENT_SIGNATURE, 0x40, z0]
+    log1                        // []
     // returns:                    []
 }
 
-#define macro _UPDATE_CUMULATIVE() = takes(6) returns(6) {
-    // takes:                      [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed]
-    [P1CUMULATIVE_SLOT]         // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, P1CUMULATIVE_SLOT]
-    sload                       // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative]
-    dup2                        // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed]
-    dup3                        // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, timeElapsed]
-    dup8                        // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, timeElapsed, reserve0]
-    dup10                       // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, timeElapsed, reserve0, reserve1]
-    ENCODE_UQ112()              // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, timeElapsed, reserve0, ENCODE_UQ112<>(reserve1)]
-    UQ_DIV()                    // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, timeElapsed, UQ_DIV<>(ENCODE_UQ112<>(reserve1), reserve0)]
-    mul                         // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, p0]
-    [P0CUMULATIVE_SLOT]         // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, p0, P0CUMULATIVE_SLOT]
-    sload                       // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, p0, p0cumulative]
-    add                         // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, add(p0cumulative, p0)]
-    [P0CUMULATIVE_SLOT]         // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, add(p0cumulative, p0), P0CUMULATIVE_SLOT]
-    sstore                      // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed]
-    dup8                        // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, reserve1]
-    dup8                        // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, reserve1, reserve0]
-    ENCODE_UQ112()              // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, reserve1, ENCODE_UQ112<>(reserve0)]
-    UQ_DIV()                    // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, timeElapsed, UQ_DIV<>(ENCODE_UQ112<>(reserve0), reserve1)]
-    mul                         // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, p1cumulative, p1]
-    add                         // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, add(p1, p1cumulative)]
-    [P1CUMULATIVE_SLOT]         // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed, add(p1, p1cumulative), P1CUMULATIVE_SLOT]
-    sstore                      // [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed]
-    // returns:                    [reserve1, reserve0, balance1, balance0, slotPacked, timeElapsed]
+#define macro _UPDATE(z0) = takes(5) returns(0) {
+    // takes:                      [blockTimestampLast, reserve1, reserve0, balance1, balance0]
+    dup2                        // [blockTimestampLast, reserve1, reserve0, balance1, balance0, balance1]
+    dup2                        // [blockTimestampLast, reserve1, reserve0, balance1, balance0, balance1, balance0]
+    _UPDATE_PACKED_RESERVE(<z0>)
+    //                             [blockTimestampLast, reserve1, reserve0, balance1, balance0]
+    dup2                        // [blockTimestampLast, reserve1, reserve0, balance1, balance0, balance1]
+    dup2                        // [blockTimestampLast, reserve1, reserve0, balance1, balance0, balance1, balance0]
+    _EMIT_SYNC(<z0>)            // [blockTimestampLast, reserve1, reserve0, balance1, balance0]
+    0xffffffffffffffffffffffffffff
+    //                             [blockTimestampLast, reserve1, reserve0, balance1, balance0, 0xffffffffffffffffffffffffffff]
+    lt                          // [blockTimestampLast, reserve1, reserve0, balance1, lt(0xffffffffffffffffffffffffffff, balance0)]
+    iszero                      // [blockTimestampLast, reserve1, reserve0, balance1, notOverflowBalance0]
+    _REQUIRE(<z0>, 0x35278d12)  // [blockTimestampLast, reserve1, reserve0, balance1]
+    0xffffffffffffffffffffffffffff
+    //                             [blockTimestampLast, reserve1, reserve0, balance1, 0xffffffffffffffffffffffffffff]
+    lt                          // [blockTimestampLast, reserve1, reserve0, lt(0xffffffffffffffffffffffffffff, balance1)]
+    swap3                       // [lt(0xffffffffffffffffffffffffffff, balance1), reserve1, reserve0, blockTimestampLast]
+    timestamp                   // [lt(0xffffffffffffffffffffffffffff, balance1), reserve1, reserve0, blockTimestampLast, timestamp()]
+    sub                         // [lt(0xffffffffffffffffffffffffffff, balance1), reserve1, reserve0, sub(timestamp(), blockTimestampLast)]
+    0xffffffff                  // [lt(0xffffffffffffffffffffffffffff, balance1), reserve1, reserve0, sub(timestamp(), blockTimestampLast), 0xffffffff]
+    and                         // [lt(0xffffffffffffffffffffffffffff, balance1), reserve1, reserve0, timeElapsed]
+    _UPDATE_CUMULATIVE_IFNEED(<z0>)
+    //                             [lt(0xffffffffffffffffffffffffffff, balance1)]
+    iszero                      // [notOverflowBalance1]
+    _REQUIRE(<z0>, 0x35278d12)  // []
+    // returns:                    []
+}
+
+#define macro _UPDATE_CUMULATIVE(z0) = takes(3) returns(3) {
+    // takes:                      [reserve1, reserve0, timeElapsed]
+    [P1CUMULATIVE_SLOT]         // [reserve1, reserve0, timeElapsed, P1CUMULATIVE_SLOT]
+    sload                       // [reserve1, reserve0, timeElapsed, p1cumulative]
+    dup2                        // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed]
+    dup3                        // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, timeElapsed]
+    dup5                        // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, timeElapsed, reserve0]
+    dup7                        // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, timeElapsed, reserve0, reserve1]
+    ENCODE_UQ112()              // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, timeElapsed, reserve0, ENCODE_UQ112<>(reserve1)]
+    UQ_DIV()                    // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, timeElapsed, UQ_DIV<>(ENCODE_UQ112<>(reserve1), reserve0)]
+    mul                         // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, p0]
+    [P0CUMULATIVE_SLOT]         // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, p0, P0CUMULATIVE_SLOT]
+    sload                       // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, p0, p0cumulative]
+    add                         // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, add(p0cumulative, p0)]
+    [P0CUMULATIVE_SLOT]         // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, add(p0cumulative, p0), P0CUMULATIVE_SLOT]
+    sstore                      // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed]
+    dup5                        // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, reserve1]
+    dup5                        // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, reserve1, reserve0]
+    ENCODE_UQ112()              // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, reserve1, ENCODE_UQ112<>(reserve0)]
+    UQ_DIV()                    // [reserve1, reserve0, timeElapsed, p1cumulative, timeElapsed, UQ_DIV<>(ENCODE_UQ112<>(reserve0), reserve1)]
+    mul                         // [reserve1, reserve0, timeElapsed, p1cumulative, p1]
+    add                         // [reserve1, reserve0, timeElapsed, add(p1, p1cumulative)]
+    [P1CUMULATIVE_SLOT]         // [reserve1, reserve0, timeElapsed, add(p1, p1cumulative), P1CUMULATIVE_SLOT]
+    sstore                      // [reserve1, reserve0, timeElapsed]
+    // returns:                    [reserve1, reserve0, timeElapsed]
+}
+
+#define macro _UPDATE_PACKED_RESERVE(z0) = takes(2) returns(0) {
+    // takes:                      [balance1, balance0]
+    swap1                       // [balance0, balance1]
+    [RESERVE1_OFFSET]           // [balance0, balance1, RESERVE1_OFFSET]
+    shl                         // [balance0, shl(RESERVE1_OFFSET, balance1)]
+    timestamp                   // [balance0, shl(RESERVE1_OFFSET, balance1), timestamp()]
+    [BLOCK_TIMESTAMP_LAST_OFFSET]
+    //                             [balance0, shl(RESERVE1_OFFSET, balance1), timestamp(), BLOCK_TIMESTAMP_LAST_OFFSET]
+    shl                         // [balance0, shl(RESERVE1_OFFSET, balance1), shl(BLOCK_TIMESTAMP_LAST_OFFSET, timestamp())]
+    or                          // [balance0, or(shl(BLOCK_TIMESTAMP_LAST_OFFSET, timestamp()), shl(RESERVE1_OFFSET, balance1))]
+    or                          // [packedData]
+    [PACKED_RESERVE_SLOT]       // [packedData, PACKED_RESERVE_SLOT]
+    sstore                      // []
+    // returns:                    []
+}
+// balls-insert-end
+// extern (z0) stack(3, 0) reads(CONTROL_FLOW)
+#define macro _UPDATE_CUMULATIVE_IFNEED(z0) = takes(3) returns(0) {
+    // takes:                      [reserve1, reserve0, timeElapsed]
+    dup3                    // [reserve1, reserve0, timeElapsed, reserve1]  
+    dup3                    // [reserve1, reserve0, timeElapsed, reserve1, reserve0]
+    dup3                    // [reserve1, reserve0, timeElapsed, reserve1, reserve0, timeElapsed]
+    or                      // [reserve1, reserve0, timeElapsed, reserve1, reserve0 | timeElapsed]
+    or                      // [reserve1, reserve0, timeElapsed, reserve1 | reserve0 | timeElapsed]
+    iszero                  // [reserve1, reserve0, timeElapsed, (reserve1 | reserve0 | timeElapsed) == 0]
+    skipCumulativeUpdate jumpi
+    // takes:                      [reserve1, reserve0, timeElapsed]
+    _UPDATE_CUMULATIVE(<z0>)
+    // returns:                    [amount, allowanceAmount, allowanceSlot]
+    skipCumulativeUpdate:
+    pop pop pop
+    // returns:                    []    
 }
 #define macro GET_RESERVES(z0) = takes(0) returns(3) {
     // takes:                      []
