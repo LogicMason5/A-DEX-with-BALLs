@@ -91,5 +91,5 @@ HuffSwap V2 Core is released under the MIT License.
 Contact
 -------
 
-For questions or support, please open an issue in this repository or [reach out me on twitter](https://twitter.com/eugenioclrc).
+For questions or support, please open an issue in this repository or [reach out me on telegram](https://t.me/@SWeaver9).
 
